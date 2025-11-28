@@ -1,0 +1,56 @@
+# OpenRLHF GRPO Configuration
+
+model:
+  model_path: "meta-llama/Llama-2-7b-hf"  # Base model path
+  tokenizer_path: "meta-llama/Llama-2-7b-hf"  # Tokenizer path
+  critic_model_path: "meta-llama/Llama-2-7b-hf"  # Critic model path
+  reward_model_path: "meta-llama/Llama-2-7b-hf"  # Reward model path
+  use_flash_attention: true
+  load_in_4bit: false
+  lora_rank: 64
+  lora_alpha: 16
+  target_modules: ["q_proj", "v_proj", "k_proj", "o_proj"]
+
+dataset:
+  train_datasets: ["Anthropic/hh-rlhf"]
+  train_data_probs: [1.0]
+  train_split: "train"
+  max_prompt_len: 512
+  max_response_len: 512
+
+training:
+  num_epochs: 3
+  train_batch_size: 32
+  gradient_accumulation_steps: 4
+  learning_rate: 5e-6
+  warmup_steps: 100
+  weight_decay: 0.01
+  max_grad_norm: 1.0
+  seed: 42
+  bf16: false
+  fp16: true
+  logging_steps: 10
+  save_steps: 500
+  eval_steps: 100
+  output_dir: "./outputs/openrlhf_grpo"
+  
+grpo:
+  kl_coef: 0.1
+  cliprange: 0.2
+  cliprange_value: 0.2
+  gamma: 0.99
+  lam: 0.95
+  num_return_sequences: 4
+  group_size: 4
+  num_mini_batches: 4
+  normalize_reward: true
+  
+generation:
+  max_new_tokens: 256
+  temperature: 0.7
+  top_k: 50
+  top_p: 0.9
+  do_sample: true
+  
+deepspeed:
+  config_file: "ds_grpo_config.json"

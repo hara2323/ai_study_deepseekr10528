@@ -1,0 +1,64 @@
+# TRL GRPO Configuration
+
+model:
+  model_path: "meta-llama/Llama-2-7b-hf"  # Base model path
+  tokenizer_path: "meta-llama/Llama-2-7b-hf"  # Tokenizer path
+  reward_model_path: "OpenAssistant/reward-model-deberta-v3-large-v2"  # Reward model
+  use_lora: true
+  lora_rank: 64
+  lora_alpha: 16
+  lora_dropout: 0.1
+  target_modules: ["q_proj", "v_proj", "k_proj", "o_proj", "gate_proj", "up_proj", "down_proj"]
+  load_in_4bit: false
+  
+dataset:
+  name: "Anthropic/hh-rlhf"
+  train_split: "train[:10000]"  # Use subset for faster training
+  max_prompt_len: 512
+  max_response_len: 256
+  
+training:
+  num_epochs: 3
+  train_batch_size: 16
+  gradient_accumulation_steps: 4
+  learning_rate: 1e-5
+  warmup_ratio: 0.03
+  weight_decay: 0.001
+  max_grad_norm: 1.0
+  seed: 42
+  fp16: true
+  bf16: false
+  logging_steps: 10
+  save_steps: 500
+  eval_steps: 100
+  output_dir: "./outputs/trl_grpo"
+  dataloader_num_workers: 4
+  
+grpo:
+  kl_coef: 0.1
+  target_kl: 6.0
+  adaptive_kl: true
+  cliprange: 0.2
+  cliprange_value: 0.2
+  vf_coef: 0.1
+  ppo_epochs: 4
+  mini_batch_size: 4
+  num_return_sequences: 4
+  group_size: 4
+  
+generation:
+  max_new_tokens: 256
+  temperature: 0.7
+  top_k: 50
+  top_p: 0.9
+  do_sample: true
+  repetition_penalty: 1.1
+  
+optimization:
+  optimizer: "adamw_torch"
+  adam_beta1: 0.9
+  adam_beta2: 0.999
+  adam_epsilon: 1e-8
+  
+deepspeed:
+  config_file: "ds_grpo_config.json"

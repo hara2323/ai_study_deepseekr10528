@@ -1,0 +1,382 @@
+# VERL SFT Training Configuration
+# Framework: Value-based Experience Replay Learning with PPO
+
+# Model Configuration
+model:
+  name_or_path: "mistralai/Mixtral-8x7B-v0.1"
+  trust_remote_code: true
+  torch_dtype: "bfloat16"  # Options: "float32", "float16", "bfloat16"
+  load_in_4bit: false  # Enable for QLoRA
+  load_in_8bit: false  # Enable for 8-bit quantization
+  use_flash_attention_2: true
+  attn_implementation: "flash_attention_2"  # Options: "eager", "flash_attention_2", "sdpa"
+  
+  # Model loading configuration
+  device_map: "auto"
+  max_memory: null
+  revision: "main"
+  
+  # Value head configuration
+  use_value_head: true  # Add value head for PPO
+  value_head_hidden_size: 1024
+  value_head_dropout: 0.1
+
+# Dataset Configuration  
+dataset:
+  # HuggingFace dataset
+  name: "tatsu-lab/alpaca"
+  train_split: "train"
+  eval_split: "test"
+  streaming: false
+  
+  # Custom dataset
+  custom_dataset_path: null
+  dataset_text_field: "text"
+  
+  # Sequence configuration
+  max_seq_length: 2048
+  min_seq_length: 8
+  
+  # Data processing
+  preprocessing_num_workers: 8
+  remove_unused_columns: true
+  keep_in_memory: false
+  
+  # Prompt templates
+  response_template: "### Response:"
+  instruction_template: "### Instruction:"
+  system_template: "### System:"
+  
+  # Dataset size
+  max_samples: null
+  filter_empty_samples: true
+  
+  # Batching for experience collection
+  experience_batch_size: 32
+
+# LoRA/PEFT Configuration
+peft:
+  use_peft: true
+  peft_type: "lora"
+  
+  # LoRA parameters
+  lora_r: 64
+  lora_alpha: 128
+  lora_dropout: 0.1
+  lora_target_modules:
+    - "q_proj"
+    - "k_proj"
+    - "v_proj"
+    - "o_proj"
+    - "gate"
+    - "w1"
+    - "w2"
+    - "w3"
+  lora_modules_to_save: null
+  bias: "none"
+  fan_in_fan_out: false
+  
+  # QLoRA settings
+  bnb_4bit_compute_dtype: "bfloat16"
+  bnb_4bit_quant_type: "nf4"
+  bnb_4bit_use_double_quant: true
+
+# PPO Configuration
+ppo:
+  # PPO hyperparameters
+  num_ppo_epochs: 4  # Number of PPO epochs per batch
+  mini_batch_size: 1  # Mini-batch size for PPO updates
+  batch_size: 128  # Total batch size for collecting experiences
+  gradient_accumulation_steps: 8
+  
+  # Learning rates
+  learning_rate: 1.0e-5
+  value_learning_rate: 1.0e-5  # Separate LR for value head
+  
+  # PPO clipping
+  cliprange: 0.2  # Policy clipping range
+  cliprange_value: 0.2  # Value function clipping range
+  
+  # Coefficients
+  vf_coef: 0.1  # Value function coefficient
+  entropy_coef: 0.01  # Entropy bonus coefficient
+  
+  # Optimization
+  max_grad_norm: 1.0
+  adam_epsilon: 1.0e-8
+  
+  # KL control
+  target_kl: 0.01  # Target KL divergence
+  init_kl_coef: 0.2  # Initial KL coefficient
+  
+  # GAE parameters
+  gamma: 0.99  # Discount factor
+  gae_lambda: 0.95  # GAE lambda
+  
+  # Adaptive KL control
+  adap_kl_ctrl: true
+  horizon: 10000
+  
+  # Score normalization
+  use_score_scaling: true
+  use_score_norm: true
+  score_clip: 10.0
+  
+  # Miscellaneous
+  whiten_rewards: false
+  ref_model_mixup_coef: 0.0
+  model_average_steps: 1
+
+# Reward Model Configuration
+reward_model:
+  # Reward model selection
+  model_name_or_path: "OpenAssistant/reward-model-deberta-v3-large-v2"
+  
+  # Alternative reward models (uncomment to use)
+  # model_name_or_path: "berkeley-nest/Starling-RM-7B-alpha"
+  # model_name_or_path: "stanfordnlp/SteamSHP-flan-t5-xl"
+  
+  # Reward computation
+  device: "cuda"
+  batch_size: 32
+  max_length: 512
+  
+  # Reward scaling
+  reward_scale: 1.0
+  reward_baseline: 0.0
+  
+  # Custom reward function (if not using pretrained)
+  use_custom_reward: false
+  custom_reward_function: null
+  
+  # Reward caching
+  cache_rewards: true
+  cache_size: 10000
+
+# Generation Configuration
+generation:
+  # Generation parameters
+  max_new_tokens: 512
+  min_new_tokens: 8
+  
+  # Sampling parameters
+  temperature: 0.7
+  top_k: 50
+  top_p: 0.95
+  do_sample: true
+  
+  # Beam search
+  num_beams: 1
+  early_stopping: false
+  
+  # Generation control
+  num_return_sequences: 1
+  repetition_penalty: 1.0
+  length_penalty: 1.0
+  no_repeat_ngram_size: 0
+  
+  # Token control
+  pad_token_id: null  # Set from tokenizer
+  eos_token_id: null  # Set from tokenizer
+  forced_eos_token_id: null
+  
+  # Generation batching
+  generation_batch_size: 16
+
+# Experience Buffer Configuration
+experience_buffer:
+  # Buffer settings
+  buffer_size: 1000  # Maximum experiences to store
+  min_buffer_size: 100  # Minimum before training starts
+  
+  # Sampling strategy
+  sampling_strategy: "uniform"  # Options: "uniform", "prioritized"
+  
+  # Prioritized replay (if using)
+  priority_alpha: 0.6
+  priority_beta: 0.4
+  priority_beta_increment: 0.001
+  
+  # Buffer management
+  remove_duplicates: true
+  max_prompt_length: 512
+  max_response_length: 512
+  
+  # Persistence
+  save_buffer: true
+  buffer_save_path: "./experience_buffer.pkl"
+
+# Training Configuration
+training:
+  # Output paths
+  output_dir: "./outputs/verl_sft"
+  overwrite_output_dir: false
+  
+  # Training duration
+  num_train_epochs: 3
+  max_steps: -1
+  steps_per_epoch: 1000
+  
+  # Optimization
+  optimizer: "adam"
+  weight_decay: 0.01
+  
+  # Mixed precision
+  bf16: true
+  fp16: false
+  tf32: true
+  
+  # Memory optimization
+  gradient_checkpointing: true
+  gradient_checkpointing_kwargs:
+    use_reentrant: false
+  
+  # Logging
+  logging_dir: "./logs"
+  logging_steps: 10
+  logging_first_step: true
+  
+  # Checkpointing
+  save_strategy: "steps"
+  save_steps: 500
+  save_total_limit: 3
+  save_safetensors: true
+  save_best_only: true
+  
+  # Evaluation
+  evaluation_strategy: "steps"
+  eval_steps: 100
+  eval_delay: 0
+  
+  # Metrics
+  metric_for_best_model: "reward"
+  greater_is_better: true
+  
+  # Seeds
+  seed: 42
+  data_seed: 42
+  
+  # Distributed training
+  ddp_find_unused_parameters: false
+  ddp_bucket_cap_mb: 25
+  ddp_broadcast_buffers: false
+  
+  # DataLoader
+  dataloader_drop_last: false
+  dataloader_num_workers: 0
+  dataloader_pin_memory: true
+  
+  # Reporting
+  report_to:
+    - "wandb"
+    - "tensorboard"
+  
+  # Resume training
+  resume_from_checkpoint: null
+  
+  # Early stopping
+  early_stopping: true
+  early_stopping_patience: 5
+  early_stopping_threshold: 0.01
+
+# VERL-Specific Training Settings
+verl_training:
+  # Experience collection
+  collect_steps: 100  # Steps between experience collection
+  rollout_batch_size: 16
+  
+  # Training schedule
+  warmup_steps: 100
+  ppo_warmup_steps: 50
+  
+  # Curriculum learning
+  use_curriculum: false
+  curriculum_stages:
+    - max_length: 256
+      epochs: 1
+    - max_length: 512
+      epochs: 1
+    - max_length: 1024
+      epochs: 1
+  
+  # Online/Offline balance
+  online_training_ratio: 0.5  # Ratio of online vs offline training
+  
+  # Advantage estimation
+  normalize_advantages: true
+  advantage_clip: 10.0
+  
+  # Exploration
+  exploration_decay: 0.995
+  min_exploration: 0.1
+  
+  # Monitoring
+  log_probabilities: true
+  log_values: true
+  log_rewards: true
+
+# DeepSpeed Configuration
+deepspeed:
+  config_file: "./deepspeed_config.json"
+  
+# Accelerate Configuration
+accelerate:
+  split_batches: false
+  dispatch_batches: null
+  even_batches: true
+  use_seedable_sampler: true
+
+# Weights & Biases Configuration
+wandb:
+  project: "verl-sft-training"
+  entity: null
+  name: null
+  group: "verl-ppo"
+  tags:
+    - "verl"
+    - "sft"
+    - "ppo"
+    - "rl"
+    - "deepspeed"
+  notes: "VERL SFT training with PPO and DeepSpeed"
+  resume: "allow"
+  
+  # W&B specific logging
+  log_model: false  # Log model checkpoints to W&B
+  watch: null  # Watch model gradients
+  
+# TensorBoard Configuration
+tensorboard:
+  log_dir: "./logs/tensorboard"
+  histogram_freq: 100
+
+# Environment Variables
+env_vars:
+  TOKENIZERS_PARALLELISM: "false"
+  TRANSFORMERS_NO_ADVISORY_WARNINGS: "true"
+  TQDM_DISABLE: "0"
+  CUDA_VISIBLE_DEVICES: "0,1,2,3,4,5,6,7"
+  NCCL_DEBUG: "INFO"
+  TORCH_DISTRIBUTED_DEBUG: "OFF"
+  WANDB_DISABLED: "false"
+  WANDB_MODE: "online"
+
+# Validation Settings
+validation:
+  # Validation frequency
+  validate_every_n_steps: 500
+  num_validation_samples: 100
+  
+  # Validation generation
+  validation_max_new_tokens: 256
+  validation_temperature: 0.7
+  validation_top_p: 0.9
+  
+  # Metrics to track
+  track_metrics:
+    - "reward"
+    - "kl_divergence"
+    - "entropy"
+    - "value_loss"
+    - "policy_loss"
+    - "response_length"
